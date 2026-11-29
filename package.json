@@ -1,0 +1,22 @@
+{
+  "name": "pf2e-lemur-mythic-revamped",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "check":   "tsc --noEmit",
+    "build:js":   "esbuild src/main.ts --bundle --keep-names --minify --sourcemap --outfile=scripts/module.js",
+    "build:scss": "sass --style=compressed --no-charset styles/mythic_panel.scss styles/mythic_panel.css",
+    "build":   "npm run build:js && npm run build:scss",
+    "dev":     "esbuild src/main.ts --bundle --keep-names --watch --sourcemap --outfile=scripts/module.js",
+    "scss:watch": "sass --watch --style=compressed --no-charset styles/mythic_panel.scss styles/mythic_panel.css"
+  },
+  "devDependencies": {
+    "esbuild": "^0.20.1",
+    "sass": "^1.97.1",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "foundry-helpers": "github:reonZ/foundry-helpers"
+  }
+}

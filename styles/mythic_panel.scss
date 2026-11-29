@@ -1,0 +1,312 @@
+/* ════════════════════════════════════════════════════════════
+   MYTHIC THEME — единый источник цветов и шрифта
+   ════════════════════════════════════════════════════════════ */
+
+$mythic-bg:     #005e4a;
+$mythic-fg:     #f7f3e8;
+$mythic-bg-dim: #004b3b;
+$mythic-fg-dim: #e8e2d2;
+$mythic-font:   "Roboto", sans-serif;
+
+:root {
+
+    --mythic-bg:     #{$mythic-bg};
+    --mythic-fg:     #{$mythic-fg};
+
+    --mythic-bg-dim: color-mix(in srgb, var(--mythic-bg) 80%, black);
+    --mythic-fg-dim: color-mix(in srgb, var(--mythic-fg) 80%, black);
+
+    --mythic-font:   #{$mythic-font};
+}
+/* ════════════════════════════════════════════════════════════
+   MYTHIC badge — перекрашиваем родной select.pf-rank
+   Размеры, padding, border, line-height — от PF2e.
+   ════════════════════════════════════════════════════════════ */
+
+select.mythic-rank,
+span.mythic-rank,
+.pf-rank.mythic-rank:not(select) {
+    background: var(--mythic-bg) !important;
+    color: var(--mythic-fg) !important;
+    border-color: rgba(0, 0, 0, 0.5) !important;
+    text-align: center;
+    cursor: default;
+    pointer-events: none;
+    opacity: 1 !important;
+    -webkit-text-fill-color: var(--mythic-fg);
+}
+
+select.mythic-rank option {
+    background: var(--mythic-bg);
+    color: var(--mythic-fg);
+}
+
+select.mythic-rank option {
+    background: var(--mythic-bg);
+    color: var(--mythic-fg);
+}
+
+/* Perception: прижать к правому краю, как родной .pf-rank */
+section.perception .roll-data select.mythic-rank {
+    margin-left: auto;
+    flex-shrink: 0;
+}
+
+/* Spellcasting: выравнивание в button-group */
+.spellcasting-prof select.mythic-rank {
+    align-self: center;
+}
+
+/* ════════════════════════════════════════════════════════════
+   DICE-ICON — M/C вместо d20
+   ════════════════════════════════════════════════════════════ */
+
+.mythic-swap-active,
+.mythic-swap-active:hover,
+.mythic-swap-active:focus,
+.mythic-swap-active:active {
+    transform: none !important;
+    animation: none !important;
+    filter: none !important;
+    opacity: 1 !important;
+    background: none !important;
+    box-shadow: none !important;
+}
+
+.mythic-swap-active .d20-svg,
+.mythic-swap-active .d20-svg:hover,
+.mythic-swap-active .d20-svg svg,
+.mythic-swap-active .d20-svg svg * {
+    transform: none !important;
+    animation: none !important;
+    filter: none !important;
+    transition: none !important;
+}
+
+.mythic-swap-active .d20-svg {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    line-height: 1 !important;
+    width: 19px !important;
+    height: 19px !important;
+    /* vertical-align убран — не нужен для block/flex и добавляет margin в line-box */
+}
+
+.mythic-swap-active i {
+    display: block !important;
+    line-height: 1 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+
+    /* Дефолт — для светлого фона (skills, lore, spellcasting) */
+    color: rgb(48, 40, 49) !important;
+}
+
+/* ════════════════════════════════════════════════════════════
+   Mythic-Dice-Badge
+   ════════════════════════════════════════════════════════════ */
+
+// ─── Настройки бейджа ───────────────────────────────────────
+$mythic-badge-letter-ratio:   0.58;
+$mythic-badge-letter-offset:  0.09em;
+$mythic-badge-letter-scale-y: 1.18;
+$mythic-badge-letter-scale-x: 1;
+
+.mythic-swap-active .mythic-dice-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: var(--mythic-badge-size, 20px);
+    height: var(--mythic-badge-size, 20px);
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 50%;
+    overflow: hidden;                    // safety-net, если буква чуть вылезет
+    background: #e7e1da;
+    color: #1a1a1a !important;
+    font-family: var(--sans-serif, "Roboto", sans-serif);
+    font-weight: 900;
+    font-size: calc(var(--mythic-badge-size, 20px) * #{$mythic-badge-letter-ratio});
+    line-height: 1 !important;
+    text-transform: uppercase;
+    letter-spacing: 0;
+    flex: 0 0 auto;
+    user-select: none;
+    vertical-align: middle;
+    text-rendering: geometricPrecision;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+
+    &::before {
+        content: attr(data-letter);
+        display: inline-block;
+        line-height: 1;
+        transform-origin: center center;
+        transform:
+            translateY(#{$mythic-badge-letter-offset})
+            scaleY(#{$mythic-badge-letter-scale-y})
+            scaleX(#{$mythic-badge-letter-scale-x});
+    }
+}
+
+/* Сейвы и Perception: чуть меньше отступ */
+ul.saves .mythic-swap-active,
+section.perception .mythic-swap-active {
+    margin-right: 1px;
+}
+
+/* ════════════════════════════════════════════════════════════
+   STRIKE BUTTONS — мифическая подсветка
+   ════════════════════════════════════════════════════════════ */
+
+button.variant-strike.mythic-strike {
+    color: var(--mythic-fg) !important;
+    background: var(--mythic-bg) !important;
+    border-color: var(--mythic-bg) !important;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+
+    .action-glyph,
+    .name {
+        color: inherit !important;
+    }
+}
+
+button.variant-strike.mythic-strike:hover,
+button.variant-strike.mythic-strike:focus {
+    color: var(--mythic-fg) !important;
+    background: var(--mythic-bg-dim) !important;
+    border-color: var(--mythic-bg-dim) !important;
+}
+
+/* ════════════════════════════════════════════════════════════
+   MYTHIC ICON MINI — «Add»-стиль: M/C рядом с d20
+   ════════════════════════════════════════════════════════════ */
+
+.mythic-icon-mini {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 2px;
+    padding: 0;
+    line-height: 1;
+    vertical-align: middle;
+    align-self: center;
+    flex: 0 0 auto;
+    pointer-events: auto;
+    cursor: pointer;
+    text-decoration: none;
+    color: inherit;
+
+    i {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        line-height: 1;
+        color: rgb(48, 40, 49);
+        font-size: inherit !important; 
+        width: 1em;
+        height: 1em;
+    }
+
+    &:hover i {
+        color: #ff6400;
+    }
+}
+
+ul.saves .mythic-icon-mini i,
+section.perception .mythic-icon-mini i {
+    color: #e7e1da;
+}
+
+ul.saves .mythic-icon-mini:hover i,
+section.perception .mythic-icon-mini:hover i {
+    color: #ff6400;
+}
+
+/* Initiative — тот же тёмный фон, что у saves/perception */
+section.initiative .mythic-icon-mini i {
+    color: #e7e1da;
+}
+
+section.initiative .mythic-icon-mini:hover i {
+    color: #ff6400;
+}
+
+/* Perception — микро-сдвиг вниз для выравнивания с d20 */
+section.perception .mythic-icon-mini {
+    transform: translateY(-1px);
+}
+
+/* Initiative — цвет M вместо d20 */
+section.initiative .mythic-swap-active i {
+    color: #e7e1da !important;
+}
+
+/* Mini-иконка выше (вровень с d20) в saves и spellcasting */
+ul.saves .mythic-icon-mini,
+li.spellcasting-entry .mythic-icon-mini {
+    transform: translateY(-1px);
+}
+
+/* ════════════════════════════════════════════════════════════
+   RESET-TO-DEFAULT — кнопка рядом с цветовым полем
+   ════════════════════════════════════════════════════════════ */
+
+button.mythic-reset-color {
+    flex: 0 0 auto;
+    width: 2rem;
+    height: var(--input-height, 2rem);
+    padding: 0;
+    margin-left: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.85rem;
+    cursor: pointer;
+
+    i {
+        pointer-events: none;
+    }
+}
+
+/* ════════════════════════════════════════════════════════════
+   CHECK-MODIFIERS DIALOG — spend toggle + button row
+   ════════════════════════════════════════════════════════════ */
+
+/* The spend toggle is rendered as a `.form-group` inside the
+   `.roll-mode-panel`, so it inherits the standard PF2e styling.
+   We only fix the layout for the label/checkbox pair. */
+.mythic-spend-toggle-group {
+    label {
+        flex: 1 1 auto;
+    }
+}
+
+.mythic-connected-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 4px 0;
+}
+
+.mythic-button-row {
+    display: flex;
+    gap: 4px;
+}
+
+.mythic-roll-button,
+.connected-roll-button {
+    flex: 1 1 0;
+    white-space: nowrap;
+}
+
+.connected-roll-button i {
+    color: inherit;
+}
+
+.mythic-roll-button:hover i,
+.connected-roll-button:hover i {
+    color: #ff6400;
+}

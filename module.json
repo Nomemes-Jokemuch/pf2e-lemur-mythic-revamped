@@ -1,0 +1,84 @@
+{
+  "id": "pf2e-lemur-mythic-revamped",
+  "title": "PF2e Lemur's Mythic Revamped",
+  "version": "1.0.0",
+  "compatibility": {
+    "minimum": "14",
+    "verified": "14"
+  },
+  "esmodules": [
+    "scripts/module.js"
+  ],
+  "styles": [
+    {
+      "src": "styles/mythic_panel.css"
+    }
+  ],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json",
+      "flags": {}
+    }
+  ],
+  "authors": [
+    {
+      "name": "Nomemes",
+      "flags": {}
+    },
+    {
+      "name": "Lemur",
+      "flags": {}
+    }
+  ],
+  "flags": {
+    "canUpload": true,
+    "pf2e-lemur-mythic-revamped": {
+      "pf2e-homebrew": {
+        "featTraits": {
+          "transcendence": {
+            "label": "Meta",
+            "description": "You can use this ability even if your character is unable to act for any reason, and regardless of any circumstances."
+          }
+        }
+      }
+    }
+  },
+  "packs": [
+    {
+      "name": "mythic-revamped",
+      "label": "Mythic Revamped",
+      "path": "packs/mythic-revamped",
+      "type": "Item",
+      "system": "pf2e",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER"
+      },
+      "flags": {}
+    },
+    {
+      "name": "mythic-revamped-macros",
+      "label": "Mythic Revamped (Macros)",
+      "path": "packs/mythic-revamped-macros",
+      "type": "Macro",
+      "ownership": {
+        "PLAYER": "OBSERVER",
+        "ASSISTANT": "OWNER"
+      },
+      "system": "pf2e",
+      "flags": {}
+    }
+  ],
+  "relationships": {
+    "systems": [
+      {
+        "id": "pf2e",
+        "type": "system",
+        "compatibility": {}
+      }
+    ]
+  },
+  "description": ""
+}

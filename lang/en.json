@@ -1,0 +1,37 @@
+{
+    "PF2E": {
+        "RuleElement": {
+            "MythicProficiency": "Mythic Proficiency",
+            "MythicIcon": "Mythic Icon"
+        }
+    },
+    "MythicRevamped": {
+        "Settings": {
+            "Reset": {
+                "Name": "Reset to default"
+            },
+            "BackgroundColor": {
+                "Name": "Mythic Background Color"
+            },
+            "ForegroundColor": {
+                "Name": "Mythic Text Color"
+            }
+        },
+        "RuleElement": {
+            "MythicProficiency": {
+                "Name": "Mythic Proficiency",
+                "Description": "Adjusts the proficiency rank of a selected skill to Mythic."
+            },
+            "MythicIcon": {
+                "Name": "Mythic Icon",
+                "Description": "Adds an M or C icon next to a matching check without altering the proficiency rank."
+            }
+        },
+        "RewriteFate": {
+            "RollNote": "Using a @UUID[Compendium.pf2e-lemur-mythic-revamped.mythic-revamped.SNjmjFw30KQxIP4A]{[MR] Rewrite Fate} with this activity counts as making a roll with a connected skill"
+        },
+        "ConnectedRoll": {
+            "RollNote": "Using this activity counts as making a roll with a connected skill<hr>"
+        }
+    }
+}

@@ -1,0 +1,13 @@
+node_modules/
+scripts/
+styles/*.css
+styles/*.css.map
+*.tsbuildinfo
+*.lock
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+npm-debug.log*
+*.zip
