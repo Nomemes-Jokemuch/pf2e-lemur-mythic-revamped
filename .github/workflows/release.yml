@@ -45,7 +45,8 @@ jobs:
 
       - name: Create module.zip
         run: |
-          zip -r ./module.zip module.json scripts/ styles/ lang/ packs/ icons/
+          zip -r ./module.zip module.json scripts/ styles/ lang/ packs/ icons/ templates/ \
+            -x "*.scss" "*.css.map" "*.js.map"
 
       - name: Update Release with Files
         uses: ncipollo/release-action@v1
