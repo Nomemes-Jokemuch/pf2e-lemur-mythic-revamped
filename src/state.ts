@@ -1,3 +1,7 @@
+// Per-client module state. NOT actor flags — these values survive only
+// during short synchronous windows inside a single click handler.
+// For cross-session state, use actor flags instead.
+
 // ─────────────────────────────────────────────────────────────
 // Force-connected reroll
 // ─────────────────────────────────────────────────────────────
@@ -9,9 +13,7 @@ let forceConnectedTimeout: ReturnType<typeof setTimeout> | null = null;
 
 export function markForceConnected(): void {
     forceConnected = true;
-    if (forceConnectedTimeout !== null) {
-        clearTimeout(forceConnectedTimeout);
-    }
+    if (forceConnectedTimeout !== null) clearTimeout(forceConnectedTimeout);
     forceConnectedTimeout = setTimeout(() => {
         forceConnected = false;
         forceConnectedTimeout = null;
@@ -32,6 +34,10 @@ export function clearForceConnected(): void {
     }
 }
 
+// ─────────────────────────────────────────────────────────────
+// Pending roll kind (dialog buttons / mini-icon badges)
+// ─────────────────────────────────────────────────────────────
+
 export type PendingRollKind = "mythic" | "connected";
 
 interface PendingRollEntry {
@@ -43,11 +49,7 @@ const PENDING_TIMEOUT_MS = 5_000;
 const pendingRolls = new Map<string, PendingRollEntry>();
 
 export function setPendingRollForActor(actorId: string, kind: PendingRollKind): void {
-    const now = Date.now();
-    pendingRolls.set(actorId, { kind, setAt: now });
-
-    // Safety: if the roll pipeline never reaches preCreateChatMessage
-    // (e.g. user cancels the roll dialog), clean up after the timeout.
+    pendingRolls.set(actorId, { kind, setAt: Date.now() });
     setTimeout(() => {
         const entry = pendingRolls.get(actorId);
         if (entry && Date.now() - entry.setAt >= PENDING_TIMEOUT_MS) {
@@ -78,17 +80,27 @@ export function clearPendingRollForActor(actorId: string): void {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Roll-in-progress guard
+// Pending connected reroll (Toolbelt / context-menu flows)
 // ─────────────────────────────────────────────────────────────
 
-let rollInProgress = false;
+let pendingConnectedReroll = false;
+let pendingConnectedRerollTimeout: ReturnType<typeof setTimeout> | null = null;
 
-export function tryStartRoll(): boolean {
-    if (rollInProgress) return false;
-    rollInProgress = true;
-    return true;
+export function markPendingConnectedReroll(): void {
+    pendingConnectedReroll = true;
+    if (pendingConnectedRerollTimeout !== null) clearTimeout(pendingConnectedRerollTimeout);
+    pendingConnectedRerollTimeout = setTimeout(() => {
+        pendingConnectedReroll = false;
+        pendingConnectedRerollTimeout = null;
+    }, 5_000);
 }
 
-export function endRoll(): void {
-    rollInProgress = false;
+export function consumePendingConnectedReroll(): boolean {
+    const wasSet = pendingConnectedReroll;
+    pendingConnectedReroll = false;
+    if (pendingConnectedRerollTimeout !== null) {
+        clearTimeout(pendingConnectedRerollTimeout);
+        pendingConnectedRerollTimeout = null;
+    }
+    return wasSet;
 }

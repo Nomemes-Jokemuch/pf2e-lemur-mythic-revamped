@@ -22,10 +22,7 @@ interface RerollDialogParts {
     hasConnected: boolean;
 }
 
-/**
- * Parse the dialog content and locate the mythic radio option.
- * Returns null if the content is not a Toolbelt reroll dialog.
- */
+
 function parseRerollDialog(content: unknown): RerollDialogParts | null {
     if (typeof content !== "string") return null;
 
@@ -54,11 +51,6 @@ function parseRerollDialog(content: unknown): RerollDialogParts | null {
 // Injection
 // ─────────────────────────────────────────────────────────────
 
-/**
- * Clone the mythic label, re-target it to "connected", and insert it
- * right after. Returns the new content HTML, or null when injection
- * is not needed / not possible.
- */
 function injectConnectedOption(parts: RerollDialogParts): string | null {
     if (parts.hasConnected) return null;
 
@@ -72,14 +64,11 @@ function injectConnectedOption(parts: RerollDialogParts): string | null {
     connectedInput.value = "connected";
     connectedInput.checked = false;
 
-    // Swap the icon: M → C
     const icon = connectedLabel.querySelector("i");
     if (icon) {
         icon.className = "fa-solid fa-circle-c";
     }
 
-    // Replace the trailing text node (the visible label).
-    // Toolbelt renders: <i class="..."></i> Reroll using a Mythic Point
     const textNode = Array.from(connectedLabel.childNodes)
         .reverse()
         .find(
@@ -147,10 +136,6 @@ Hooks.once("setup", () => {
                 return promise.then((result: any) => {
                     if (result?.reroll === "connected") {
                         markForceConnected();
-                        // Re-route to "mythic" so Toolbelt runs its normal reroll
-                        // path (resource spend + `pf2e.reroll` hook). Our hook
-                        // handler in `mythic-reroll.ts` sees the force-connected
-                        // flag and raises the d20 to 11.
                         return { ...result, reroll: "mythic" };
                     }
                     return result;

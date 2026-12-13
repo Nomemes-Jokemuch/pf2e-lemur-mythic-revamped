@@ -1,4 +1,4 @@
-import { MODULE_ID, MIN_D20, RESOURCE_SLUG } from "./constants";
+import { MIN_D20, RESOURCE_SLUG } from "./constants";
 
 export function toArray<T = unknown>(v: unknown): T[] {
     if (!v) return [];
@@ -43,21 +43,6 @@ export function raiseD20ToMin(roll: any): { found: boolean; delta: number } {
     return { found: true, delta };
 }
 
-export function setModuleFlag(
-    message: { flags?: Record<string, any>; updateSource: (data: any) => void },
-    patch: Record<string, unknown>,
-): void {
-    message.updateSource({
-        flags: {
-            ...(message.flags ?? {}),
-            [MODULE_ID]: {
-                ...((message.flags ?? {})[MODULE_ID] ?? {}),
-                ...patch,
-            },
-        },
-    });
-}
-
 export function hasMythicPoints(actor: any): boolean {
     return (actor?.getResource?.(RESOURCE_SLUG)?.value ?? 0) >= 1;
 }
@@ -73,37 +58,28 @@ export function rootOf(html: any): HTMLElement {
     return html as HTMLElement;
 }
 
-// ─────────────────────────────────────────────────────────────
-// _source.rolls — это string[] (JSON-сериализованные Roll).
-// Читаем/пишем через эти хелперы, чтобы не путать с m.rolls (Roll[]).
-// ─────────────────────────────────────────────────────────────
+// _source.rolls is string[] (JSON-serialized Roll). Read/write through
+// these helpers to avoid mixing up with m.rolls (Roll[]).
 
 export function readSourceRolls(message: any): any[] {
     const raw = message._source?.rolls;
     if (!Array.isArray(raw)) return [];
-    return raw.map((r: any) => {
-        if (typeof r === "string") {
-            try {
-                return JSON.parse(r);
-            } catch {
-                return null;
+    return raw
+        .map((r: any) => {
+            if (typeof r === "string") {
+                try { return JSON.parse(r); } catch { return null; }
             }
-        }
-        return r;
-    }).filter((r): r is any => r !== null);
+            return r;
+        })
+        .filter((r): r is any => r !== null);
 }
 
 export function writeSourceRolls(message: any, rolls: any[]): void {
-    message.updateSource({
-        rolls: rolls.map((r) => JSON.stringify(r)),
-    });
+    message.updateSource({ rolls: rolls.map((r) => JSON.stringify(r)) });
     delete message._rolls;
 }
 
-/**
- * Извлекает ВСЕ roll options из сообщения: flags, rolls[i].options, _source.
- * Единая точка правды — используется и в preCreate, и в render.
- */
+/** Extract all roll options from a message: flags, roll.options, _source. */
 export function extractAllRollOptions(message: any): Set<string> {
     const result = new Set<string>();
 
@@ -127,35 +103,4 @@ export function extractAllRollOptions(message: any): Set<string> {
     }
 
     return result;
-}
-
-/**
- * Инжектит roll options в flags.pf2e.context.options.
- */
-export function injectRollOptions(m: any, options: string[]): void {
-    if (options.length === 0) return;
-
-    const oldFlags = m.flags ?? {};
-    const oldPf2e = oldFlags.pf2e ?? {};
-    const oldContext = oldPf2e.context ?? {};
-    const contextOpts = toArray<string>(oldContext.options).slice();
-
-    let changed = false;
-    for (const opt of options) {
-        if (!contextOpts.includes(opt)) {
-            contextOpts.push(opt);
-            changed = true;
-        }
-    }
-    if (!changed) return;
-
-    m.updateSource({
-        flags: {
-            ...oldFlags,
-            pf2e: {
-                ...oldPf2e,
-                context: { ...oldContext, options: contextOpts },
-            },
-        },
-    });
 }

@@ -6,14 +6,14 @@ const feats = [
   { name: "Recognize Spell", uuid: "Compendium.pf2e.feats-srd.Item.MjQyTcV8Jiv1Jtln", minLevel: 1 },
   { name: "Trick Magic Item", uuid: "Compendium.pf2e.feats-srd.Item.uR62fVC9FyQAMCO1", minLevel: 1 },
   { name: "Vicious Critique", uuid: "Compendium.pf2e.feats-srd.Item.CwGMDf0akn0VbNPb", minLevel: 2 },
-  { name: "Distracting Pratfall", uuid: "Compendium.pf2e.feats-srd.Item.81QUajz7ztbVayKK", minLevel: 2 },
   { name: "Bon Mot", uuid: "Compendium.pf2e.feats-srd.Item.0GF2j54roPFIDmXf", minLevel: 1 },
   { name: "No Cause for Alarm", uuid: "Compendium.pf2e.feats-srd.Item.6ON8DjFXSMITZleX", minLevel: 1 },
   { name: "Battle Medicine", uuid: "Compendium.pf2e.feats-srd.Item.wYerMk6F1RZb0Fwt", minLevel: 1 },
   { name: "Comical Recovery", uuid: "Compendium.pf2e.feats-srd.Item.S4emcZI9KsvCjSvF", minLevel: 1 },
-  { name: "Distracting Performance", uuid: "Compendium.pf2e.feats-srd.Item.4UXyMtXLaOxuH6Js", minLevel: 2 },
-  { name: "Juggle", uuid: "Compendium.pf2e.feats-srd.Item.AYb8PmGJ37HwIMwj", minLevel: 2 },
   { name: "Spit-take", uuid: "Compendium.pf2e.feats-srd.Item.ZKNQfZkJAKTrrbnp", minLevel: 1 },
+  { name: "Distracting Performance", uuid: "Compendium.pf2e.feats-srd.Item.4UXyMtXLaOxuH6Js", minLevel: 2 },
+  { name: "Distracting Pratfall", uuid: "Compendium.pf2e.feats-srd.Item.81QUajz7ztbVayKK", minLevel: 2 },
+  { name: "Juggle", uuid: "Compendium.pf2e.feats-srd.Item.AYb8PmGJ37HwIMwj", minLevel: 2 },
   { name: "Survey Wildlife", uuid: "Compendium.pf2e.feats-srd.Item.tGIXuk0XeWmG04CX", minLevel: 2 },
   { name: "Battle Planner", uuid: "Compendium.pf2e.feats-srd.Item.qvLcZGsV0HP2O0CG", minLevel: 3 },
   { name: "Influence Nature", uuid: "Compendium.pf2e.feats-srd.Item.f5JOSyW1tKMpz6hU", minLevel: 5 },
@@ -71,7 +71,7 @@ const devoutsAwakenedAbility = {
 Hooks.once("ready", () => {
   if (game.dailies?.api?.registerCustomDailies) {
     game.dailies.api.registerCustomDailies([devoutsAwakenedAbility]);
-    console.log(`${MODULE_ID} | Devout’s Awakened Ability registered via API.`);
+    // console.log(`${MODULE_ID} | Devout’s Awakened Ability registered via API.`);
   } else {
     console.error(`${MODULE_ID} | PF2e Dailies API not found. Custom daily not registered.`);
   }

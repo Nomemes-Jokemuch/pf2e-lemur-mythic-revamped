@@ -52,9 +52,7 @@ async function promptLoreName(
 // ─────────────────────────────────────────────────────────────
 
 interface MythicLoreHandlerConfig {
-    /** Полное имя эффекта для переименования после настройки. */
     effectName: string;
-    /** Заголовок диалога (обычно то же, что effectName без префикса). */
     dialogTitle: string;
 }
 
@@ -103,7 +101,7 @@ function makeMythicLoreHandler(cfg: MythicLoreHandlerConfig) {
 
         await effect.update({
             name: `${cfg.effectName} (${loreName})`,
-            "system.slug": item.system?.slug ?? undefined, // сохраняем исходный slug
+            "system.slug": item.system?.slug ?? undefined,
             "system.rules": rules,
             [`flags.${MODULE_ID}.mythicLoreId`]: loreDoc.id,
             [`flags.${MODULE_ID}.mythicLoreSlug`]: loreSlug,
@@ -148,7 +146,6 @@ Hooks.on("deleteItem", async (item: ItemPF2e, _options, _userId) => {
     const actor = item.parent;
     if (!actor) return;
 
-    // Актёр сам удаляется — не мешаем каскадному удалению.
     if (!game.actors.has(actor.id)) return;
 
     const lore = actor.items.get(loreId);

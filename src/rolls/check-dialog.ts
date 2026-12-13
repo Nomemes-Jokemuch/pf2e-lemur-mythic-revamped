@@ -36,16 +36,14 @@ function applyMythicProficiencyToCheck(dialog: any, actor: CharacterPF2e): boole
         return false;
     }
 
-    // Match PF2e's own mythic reroll (see Check.rerollFromMessage)
     const pwol = game.pf2e.settings.variants.pwol.enabled;
     const mythicValue = 10 + (pwol ? 0 : actor.level);
 
-    if (prof.modifier === mythicValue) return true; // idempotent
+    if (prof.modifier === mythicValue) return true;
 
     prof.modifier = mythicValue;
     prof.label = game.i18n.localize("PF2E.TraitMythic") || "Mythic";
 
-    // ⚠️ NO args → applyAdjustments не запускается → #originalValue не перезаписывает наше значение
     check.calculateTotal();
     return true;
 }
@@ -56,7 +54,7 @@ function submitDialogForm(root: HTMLElement): void {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Spend guard (unchanged)
+// Spend guard
 // ─────────────────────────────────────────────────────────────
 
 function guardFormSubmit(
@@ -133,7 +131,7 @@ function injectSpendToggle(root: HTMLElement, toggleGroup: HTMLElement): void {
 // Hook
 // ─────────────────────────────────────────────────────────────
 
-/** Dialogs whose prof we already switched this cycle (survives re-renders). */
+
 const profAppliedForDialogs = new WeakSet<object>();
 
 const closeHookedDialogs = new WeakSet<object>();
@@ -150,7 +148,6 @@ Hooks.on("renderCheckModifiersDialog", async (dialog: any, html: any) => {
         null;
     if (!actor) return;
 
-    // ── 0. Один раз на диалог: чистим pending при отмене ──
     if (!closeHookedDialogs.has(dialog)) {
         closeHookedDialogs.add(dialog);
         const originalClose = dialog.close;
@@ -160,7 +157,7 @@ Hooks.on("renderCheckModifiersDialog", async (dialog: any, html: any) => {
         };
     }
 
-    // ── 1. Apply prof (once). НЕ return — падаем дальше на инжект. ──
+
     const pending = peekPendingRollForActor(actor.id);
     let needsRerender = false;
     if (
@@ -169,17 +166,17 @@ Hooks.on("renderCheckModifiersDialog", async (dialog: any, html: any) => {
     ) {
         if (applyMythicProficiencyToCheck(dialog, actor)) {
             profAppliedForDialogs.add(dialog);
-            needsRerender = true;   // re-render только для отображения total
+            needsRerender = true;
         }
     }
 
-    // ── 2. Инжект — ВСЕГДА. Это тот самый шаг, который раньше пропускался. ──
+
     await injectMythicUI(root, dialog, actor);
 
-    // ── 3. Re-render для свежего total/prof-row + fallback ──
+
     if (needsRerender) {
         dialog.render(true);
-        // Если второй хук не фаерится (или опаздывает), инжектнём вручную
+
         setTimeout(() => {
             const freshRoot = (
                 dialog.element instanceof jQuery
@@ -225,7 +222,7 @@ async function injectMythicUI(
         return;
     }
 
-    // DOM мог смениться во время await
+
     if (!submitButton.isConnected) return;
 
     const temp = document.createElement("div");

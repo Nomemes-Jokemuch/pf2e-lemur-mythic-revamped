@@ -7,6 +7,7 @@ export const MODULE = {
     isDebug: false,
     debug: {
         minD20: false,
+        toolbelt: false,
     },
 };
 

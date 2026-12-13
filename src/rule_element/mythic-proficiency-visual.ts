@@ -28,7 +28,10 @@ function applyMythicDiceIcon(container: HTMLElement, connected: boolean): void {
         rect.width > 0 && rect.height > 0 ? Math.min(rect.width, rect.height) : 20;
 
     const isSavesPerception = !!(
-        container.closest("ul.saves") || container.closest("section.perception")
+        container.closest("ul.saves") ||
+        container.closest("section.perception") ||
+        container.closest("section.initiative") ||
+        container.closest(".initiative")
     );
     const isSpellcasting = !!(
         container.closest("ol.spellcastingEntry-list") || container.closest(".spellcasting-entry")

@@ -7,7 +7,6 @@ export interface MythicRule {
     predicate?: unknown;
     connected?: boolean;
     icon?: "mythic" | "connected";
-    /** Item-носитель правила. Нужен для resolve `{item|...}` в selector. */
     item?: ItemPF2e;
 }
 
@@ -35,12 +34,11 @@ function resolveSelectorString(sel: string, item: ItemPF2e | undefined): string 
             return v != null ? String(v) : sel;
         }
     } catch {
-        /* getProperty может бросить на кривом path — молча возвращаем sel */
     }
     return sel;
 }
 
-/** Возвращает resolved-селекторы с учётом `selector` vs `selectors` и `{item|...}`. */
+
 function effectiveSelectors(rule: MythicRule): string[] {
     const base = rule.selector ? [rule.selector] : (rule.selectors ?? []);
     return base.map((s) => resolveSelectorString(String(s), rule.item));
@@ -70,8 +68,6 @@ function getPredicate(rule: MythicRule): any | null {
     if (cached) return cached;
 
     try {
-        // ← вот это единственное содержательное изменение:
-        //    передаём исходную (вложенную) структуру, не результат flatten.
         cached = new PredicateCls(rule.predicate as any);
     } catch {
         return null;

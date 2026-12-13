@@ -195,10 +195,6 @@ export function normalizeLoreName(name: string): string {
     return `${trimmed} Lore`;
 }
 
-/**
- * Создаёт item-lore БЕЗ AdjustModifier — мифическая профа
- * навешивается кастомным RE на эффект-родитель.
- */
 export function buildPlainMythicLoreData(name: string): MinimalItemData {
     const normalized = normalizeLoreName(name);
     return {

@@ -1,5 +1,4 @@
-// src/features/spellshape-empowerment.ts
-import { MODULE_ID } from "../constants";
+ import { MODULE_ID } from "../constants";
 import { extractAllRollOptions, toArray } from "../utils";
 
 const EMPOWERMENT_OPTION = "spellshape:empowerment";

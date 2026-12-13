@@ -6,6 +6,9 @@
     "minimum": "14",
     "verified": "14"
   },
+  "url": "https://github.com/Nomemes-Jokemuch/pf2e-lemur-mythic-revamped",
+  "manifest": "https://github.com/Nomemes-Jokemuch/pf2e-lemur-mythic-revamped/releases/latest/download/module.json",
+  "download": "https://github.com/Nomemes-Jokemuch/pf2e-lemur-mythic-revamped/download/1.0.0/module.zip",
   "esmodules": [
     "scripts/module.js"
   ],

@@ -33,7 +33,6 @@ Hooks.on("createItem", async (item, _options, _userId) => {
     if (item.type !== "effect") return;
     if (actor.type !== "character") return;
 
-    // В PF2e у эффектов slug может лежать в двух местах — приводим тип аккуратно.
     const slug =
         (item as { slug?: string }).slug ??
         (item.system as { slug?: string } | undefined)?.slug ??

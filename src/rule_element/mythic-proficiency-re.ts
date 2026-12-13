@@ -8,7 +8,6 @@ import {
 import { MODULE_ID } from "../constants";
 
 type MythicProficiencySchema = RuleElementSchema & {
-    /** Одиночный selector — альтернатива `selectors` для одного значения. */
     selector: foundry.data.fields.StringField<string, string, false, false, false>;
     selectors: foundry.data.fields.ArrayField<
         foundry.data.fields.StringField<string, string, true, false, false>
@@ -29,7 +28,6 @@ function createMythicProficiencyRuleElement() {
         constructor(source: any, options: any) {
             super(source, options);
 
-            // `selector` — shorthand для `selectors: [X]`, если selectors пуст
             if (
                 typeof source?.selector === "string" &&
                 source.selector.length > 0 &&
@@ -77,7 +75,7 @@ function createMythicProficiencyRuleElement() {
                 );
                 return;
             }
-            // resolveInjectedProperties раскрывает {item|...} / {actor|...}
+
             const selectors = rawSelectors.map((s) =>
                 String(this.resolveInjectedProperties(s)),
             );
@@ -110,7 +108,7 @@ function createMythicProficiencyRuleElement() {
             for (const selector of selectors) {
                 const list = (synthetics.modifiers[selector] ??= []);
                 list.push((options?: { test?: Set<string> | string[] }) => {
-                    // ✅ правильное извлечение roll options из DeferredValueParams
+
                     const rollOptions = (() => {
                         const test = options?.test;
                         if (test instanceof Set) return test;
@@ -129,7 +127,6 @@ function createMythicProficiencyRuleElement() {
                         return null;
                     }
 
-                    // ✅ return + new ModifierCls, newValue читается при каждом вызове
                     return new ModifierCls({
                         modifier: 10 + this.actor.level,
                         slug: "proficiency",
