@@ -1,6 +1,7 @@
 import { MODULE_ID } from "../constants";
 import { hasMythicPoints, rootOf, spendMythicPoint } from "../utils";
 import { clearPendingRollForActor, peekPendingRollForActor, setPendingRollForActor } from "../state";
+import { logToolbelt } from "../logger";
 
 const TEMPLATE_PATH = `modules/${MODULE_ID}/templates/check-dialog.hbs`;
 
@@ -22,16 +23,26 @@ Hooks.once("init", async () => {
 // Core: change proficiency in the live CheckModifier
 // ─────────────────────────────────────────────────────────────
 
-function applyMythicProficiencyToCheck(dialog: any, actor: CharacterPF2e): boolean {
+function applyMythicProficiencyToCheck(
+    dialog: any,
+    actor: CharacterPF2e | null,
+): boolean {
     const check = dialog.check;
     if (!check?.modifiers) return false;
 
-    const prof = check.modifiers.find(
-        (m: any) => m?.type === "proficiency" && m?.slug === "proficiency",
-    );
+    const prof = check.modifiers.find((m: any) => m?.slug === "proficiency");
     if (!prof) {
-        ui.notifications.warn(
-            `${MODULE_ID} | Proficiency modifier not found on this check.`,
+        logToolbelt(
+            `${MODULE_ID} | No proficiency modifier on check; ` +
+            `skipping dialog-side mythic prof swap.`,
+        );
+        return false;
+    }
+
+    if (!actor) {
+        logToolbelt(
+            `${MODULE_ID} | No actor resolved in check dialog; ` +
+            `skipping dialog-side mythic prof swap.`,
         );
         return false;
     }
@@ -39,7 +50,7 @@ function applyMythicProficiencyToCheck(dialog: any, actor: CharacterPF2e): boole
     const pwol = game.pf2e.settings.variants.pwol.enabled;
     const mythicValue = 10 + (pwol ? 0 : actor.level);
 
-    if (prof.modifier === mythicValue) return true;
+    if (prof.modifier === mythicValue) return true; // idempotent
 
     prof.modifier = mythicValue;
     prof.label = game.i18n.localize("PF2E.TraitMythic") || "Mythic";
@@ -239,16 +250,16 @@ async function injectMythicUI(
     mythicBtn?.addEventListener("click", (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
-        if (!applyMythicProficiencyToCheck(dialog, actor)) return;
-        setPendingRollForActor(actor.id, "mythic");
+        applyMythicProficiencyToCheck(dialog, actor);
+        if (actor) setPendingRollForActor(actor.id, "mythic");
         submitDialogForm(root);
     });
 
     connectedBtn?.addEventListener("click", (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
-        if (!applyMythicProficiencyToCheck(dialog, actor)) return;
-        setPendingRollForActor(actor.id, "connected");
+        applyMythicProficiencyToCheck(dialog, actor);
+        if (actor) setPendingRollForActor(actor.id, "connected");
         submitDialogForm(root);
     });
 
