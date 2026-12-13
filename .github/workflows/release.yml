@@ -28,7 +28,7 @@ jobs:
 
       - name: Extract version from tag
         id: get_version
-        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+        run: echo "VERSION=${GITHUB_REF#v}" >> $GITHUB_OUTPUT
 
       - name: Substitute manifest and download links for versioned ones
         uses: microsoft/variable-substitution@v1
@@ -41,7 +41,7 @@ jobs:
 
       - name: Create module.zip
         run: |
-          zip -r ./module.zip module.json scripts/ styles/ lang/ packs/
+          zip -r ./module.zip module.json scripts/ styles/ lang/ packs/ icons/
 
       - name: Update Release with Files
         uses: ncipollo/release-action@v1
