@@ -2,6 +2,11 @@ A content module based on this google doc. There are minor discrepancies between
 
 https://docs.google.com/document/d/1OvcQu74QG-10cpLt6wGBBwYagQCKfXPEsvvNcUeYgMQ/edit?tab=t.0
 
+---
+
+Manifest link
+https://github.com/Nomemes-Jokemuch/pf2e-lemur-mythic-revamped/releases/latest/download/module.json
+
 # A little UI
 
 ## New Rule Elements
