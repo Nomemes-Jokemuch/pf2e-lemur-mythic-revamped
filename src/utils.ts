@@ -1,4 +1,4 @@
-import { MIN_D20, RESOURCE_SLUG } from "./constants";
+import { RESOURCE_SLUG } from "./constants";
 
 export function toArray<T = unknown>(v: unknown): T[] {
     if (!v) return [];
@@ -21,26 +21,47 @@ export const isD20Term = (d: unknown): d is foundry.dice.terms.Die =>
 export const findD20Term = (roll: any): foundry.dice.terms.Die | null =>
     roll?.dice?.find(isD20Term) ?? null;
 
-export function raiseD20ToMin(roll: any): { found: boolean; delta: number } {
-    const d20 = findD20Term(roll);
-    if (!d20) return { found: false, delta: 0 };
+export interface ConnectedBonusResult {
+    found: boolean;
+    bonusApplied: boolean;
+    delta: number;
+    dieValue: number | null;
+    isNat1: boolean;
+}
 
-    let delta = 0;
-    for (const result of d20.results as Array<{
-        active: boolean;
-        discarded?: boolean;
-        result: number;
-    }>) {
-        if (!result.active || result.discarded) continue;
-        if (result.result < MIN_D20) {
-            delta += MIN_D20 - result.result;
-            result.result = MIN_D20;
+export function bumpFormula(formula: string, delta: number): string {
+    const m = /^(.*?)\s*([+-])\s*(\d+)$/.exec(formula);
+    if (!m) return formula;
+    const num = parseInt(m[3], 10) * (m[2] === "-" ? -1 : 1) + delta;
+    return `${m[1]} ${num >= 0 ? "+" : "-"} ${Math.abs(num)}`;
+}
+
+export function applyConnectedBonus(roll: any): ConnectedBonusResult {
+    const d20 = findD20Term(roll);
+    if (!d20) {
+        return { found: false, bonusApplied: false, delta: 0, dieValue: null, isNat1: false };
+    }
+
+    const active = d20.results.find((r: any) => r.active && !r.discarded);
+    if (!active) {
+        return { found: false, bonusApplied: false, delta: 0, dieValue: null, isNat1: false };
+    }
+
+    const dieValue = active.result;
+    const isNat1 = dieValue === 1;
+
+    if (dieValue >= 1 && dieValue <= 10) {
+        roll._total = (roll._total ?? 0) + 10;
+        if (typeof roll._formula === "string") {
+            roll._formula = bumpFormula(roll._formula, 10);
         }
+        if (roll.options && typeof roll.options.totalModifier === "number") {
+            roll.options.totalModifier += 10;
+        }
+        return { found: true, bonusApplied: true, delta: 10, dieValue, isNat1 };
     }
-    if (delta > 0) {
-        (roll as any)._total = ((roll as any)._total ?? 0) + delta;
-    }
-    return { found: true, delta };
+
+    return { found: true, bonusApplied: false, delta: 0, dieValue, isNat1 };
 }
 
 export function hasMythicPoints(actor: any): boolean {
@@ -57,9 +78,6 @@ export function rootOf(html: any): HTMLElement {
     if (html instanceof jQuery) return (html as any)[0] as HTMLElement;
     return html as HTMLElement;
 }
-
-// _source.rolls is string[] (JSON-serialized Roll). Read/write through
-// these helpers to avoid mixing up with m.rolls (Roll[]).
 
 export function readSourceRolls(message: any): any[] {
     const raw = message._source?.rolls;

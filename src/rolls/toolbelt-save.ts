@@ -1,7 +1,8 @@
-import { MIN_D20, MODULE_ID } from "../constants";
+import { MODULE_ID } from "../constants";
 import { logToolbelt } from "../logger";
 import { evaluateMythicContext } from "../rules/collector";
 import { consumePendingRollForActor } from "../state";
+import { bumpFormula } from "../utils";
 
 const DOS_KEYS = ["criticalFailure", "failure", "success", "criticalSuccess"] as const;
 
@@ -30,6 +31,7 @@ function computeDegree(
     dieResult: number,
     dcValue: number,
     dosAdjustments: any,
+    ignoreNat1 = false,
 ): { value: number; unadjusted: number } {
     let base: number;
     if (rollTotal - dcValue >= 10) base = 3;
@@ -37,10 +39,14 @@ function computeDegree(
     else if (rollTotal >= dcValue) base = 2;
     else base = 1;
 
-    const unadjusted =
-        dieResult === 20 ? Math.min(base + 1, 3) :
-        dieResult === 1 ? Math.max(base - 1, 0) :
-        base;
+    let unadjusted: number;
+    if (dieResult === 20) {
+        unadjusted = Math.min(base + 1, 3);
+    } else if (dieResult === 1 && !ignoreNat1) {
+        unadjusted = Math.max(base - 1, 0);
+    } else {
+        unadjusted = base;
+    }
 
     let value = unadjusted;
     if (dosAdjustments) {
@@ -84,8 +90,29 @@ function processToolbeltSave(payload: ToolbeltRollSavePayload): void {
 
     let totalDelta = 0;
     let profChanged = false;
-    let d20Changed = false;
+    let bonusApplied = false;
+    let isNat1 = false;
     const beforeTotal = data.value;
+
+    // d20 result — unchanged by Connected
+    const d20 = roll.dice?.find((d: any) => d.faces === 20);
+    const active = d20?.results?.find((r: any) => r.active && !r.discarded);
+    if (active) data.die = active.result;
+
+    if (isConnected && active) {
+        isNat1 = active.result === 1;
+        if (active.result >= 1 && active.result <= 10) {
+            totalDelta += 10;
+            bonusApplied = true;
+            // Add "Connected +10" modifier to breakdown
+            data.modifiers.push({
+                excluded: false,
+                label: "Connected",
+                modifier: 10,
+                slug: "connected",
+            });
+        }
+    }
 
     if (isMythic) {
         const pwol = game.pf2e.settings.variants.pwol.enabled;
@@ -94,27 +121,12 @@ function processToolbeltSave(payload: ToolbeltRollSavePayload): void {
             (m: any) => m.slug === "proficiency",
         );
         if (profIdx >= 0 && data.modifiers[profIdx].modifier !== mythicValue) {
-            totalDelta += mythicValue - data.modifiers[profIdx].modifier;
+            const profDelta = mythicValue - data.modifiers[profIdx].modifier;
+            totalDelta += profDelta;
             data.modifiers[profIdx].modifier = mythicValue;
             data.modifiers[profIdx].label =
                 game.i18n.localize("PF2E.TraitMythic") || "Mythic";
             profChanged = true;
-        }
-    }
-
-    if (isConnected) {
-        const d20 = roll.dice?.find((d: any) => d.faces === 20);
-        if (d20) {
-            for (const r of d20.results) {
-                if (!r.active || r.discarded) continue;
-                if (r.result < MIN_D20) {
-                    totalDelta += MIN_D20 - r.result;
-                    r.result = MIN_D20;
-                    d20Changed = true;
-                }
-            }
-            const active = d20.results.find((r: any) => r.active && !r.discarded);
-            if (active) data.die = active.result;
         }
     }
 
@@ -124,7 +136,7 @@ function processToolbeltSave(payload: ToolbeltRollSavePayload): void {
         targetName: target.name,
     });
 
-    if (totalDelta === 0) {
+    if (totalDelta === 0 && !isNat1) {
         logToolbelt(
             `${MODULE_ID} | Toolbelt save (${target.name}): ` +
             `mythic=${isMythic}, connected=${isConnected}, no change needed`,
@@ -132,15 +144,25 @@ function processToolbeltSave(payload: ToolbeltRollSavePayload): void {
         return;
     }
 
-    roll._total = (roll._total ?? 0) + totalDelta;
-    data.value = roll._total;
-    data.roll = JSON.stringify(roll.toJSON());
+    if (totalDelta !== 0) {
+        roll._total = (roll._total ?? 0) + totalDelta;
+        try {
+            if (typeof roll._formula === "string") {
+                roll._formula = bumpFormula(roll._formula, totalDelta);
+            }
+        } catch (err) {
+            console.warn(`${MODULE_ID} | Toolbelt save: formula bump failed`, err);
+        }
+        data.value = roll._total;
+        data.roll = JSON.stringify(roll.toJSON());
+    }
 
     const { value, unadjusted } = computeDegree(
-        roll._total,
+        roll._total ?? data.value,
         data.die,
         dcValue,
         rollMessage?.flags?.pf2e?.context?.dosAdjustments,
+        isNat1,
     );
     data.success = DOS_KEYS[value];
     data.unadjustedOutcome = DOS_KEYS[unadjusted];
@@ -151,7 +173,7 @@ function processToolbeltSave(payload: ToolbeltRollSavePayload): void {
         `total ${beforeTotal}→${data.value} ` +
         `(Δ${totalDelta >= 0 ? "+" : ""}${totalDelta}), ` +
         `die=${data.die}, success=${data.success} ` +
-        `[prof=${profChanged}, d20=${d20Changed}]`,
+        `[prof=${profChanged}, bonus=${bonusApplied}, nat1=${isNat1}]`,
     );
 }
 
@@ -254,28 +276,65 @@ Hooks.once("ready", () => {
         }
     });
 
-    // Single handler for both connected rerolls (keep tracking → re-inject on
-    // re-render) and everything else (drop the record + clean up DOM).
     Hooks.on("pf2e-toolbelt.rerollSave", (payload: any) => {
         const messageId = payload?.message?.id;
         const targetId = payload?.target?.id;
         if (!messageId || !targetId) return;
 
         const key = recordKey(messageId, targetId);
+        const data = payload?.data;
         const isConnected = payload?.keptRoll?.options?.mythicConnectedReroll === true;
 
-        if (isConnected) {
-            pendingSaveRecords.set(key, {
-                mythic: true,
-                connected: true,
-                targetName: payload.target.name,
-            });
-            logToolbelt(
-                `${MODULE_ID} | Toolbelt connected reroll (${payload.target.name}): ` +
-                `tracking icons for re-render`,
-            );
-            return;
+    if (isConnected && data) {
+        const dieValue = data.die;
+        const appliedBonus = dieValue >= 1 && dieValue <= 10;
+        const isNat1 = dieValue === 1;
+
+        // ALWAYS exclude any previous "Connected" modifiers — they belong to the
+        // discarded roll. Prevents duplicate "Connected +10" in the tooltip.
+        for (const mod of data.modifiers) {
+            if (mod.slug === "connected") {
+                mod.excluded = true;
+            }
         }
+
+        if (appliedBonus) {
+            data.modifiers.push({
+                excluded: false,
+                label: "Connected",
+                modifier: 10,
+                slug: "connected",
+            });
+        }
+
+        if (isNat1) {
+            const dcValue = payload?.rollMessageData?.context?.dc?.value;
+            if (typeof dcValue === "number") {
+                const { value, unadjusted } = computeDegree(
+                    data.value,
+                    dieValue,
+                    dcValue,
+                    data.dosAdjustments,
+                    true, // ignoreNat1
+                );
+                data.success = DOS_KEYS[value];
+                data.unadjustedOutcome = DOS_KEYS[unadjusted];
+            }
+        }
+
+        logToolbelt(
+            `${MODULE_ID} | Toolbelt connected reroll (${payload.target.name}): ` +
+            `die=${dieValue}, bonus=${appliedBonus}, nat1=${isNat1} → ` +
+            `success=${data.success}`,
+        );
+
+        pendingSaveRecords.set(key, {
+            mythic: true,
+            connected: true,
+            targetName: payload.target.name,
+        });
+        return;
+    }
 
         // Hero / plain mythic / keep-higher / keep-lower: drop our indicators.
         if (!pendingSaveRecords.delete(key)) return;

@@ -1,9 +1,10 @@
-import { MIN_D20, MODULE_ID, OPT_CONNECTED_ROLL, OPT_MYTHIC_ROLL, RESOURCE_SLUG } from "../constants";
+import { MODULE_ID, OPT_CONNECTED_ROLL, OPT_MYTHIC_ROLL, RESOURCE_SLUG } from "../constants";
 import {
     extractAllRollOptions,
     hasMythicPoints,
     rootOf,
     toArray,
+    bumpFormula
 } from "../utils";
 import { evaluateMythicContext, readMessageRollFlags } from "../rules/collector";
 import {
@@ -18,7 +19,7 @@ import {
     setMythicMessageFlags,
     type MythicMessageFlags,
 } from "./message-flags";
-import { raiseD20ToMin, writeSourceRolls } from "../utils";
+import { writeSourceRolls, applyConnectedBonus } from "../utils";
 import { logMinD20 } from "../logger";
 
 type CheckMessageLike = ChatMessagePF2e & {
@@ -103,12 +104,45 @@ Hooks.on("getChatMessageContextOptions", (_chatLog, options) => {
 function handleRerollPhase(message: CheckMessageLike): boolean {
     if (!message.isReroll) return false;
 
-    const isConnectedReroll = message.rolls?.some(
+    const connectedReroll = message.rolls?.some(
         (r) => (r.options as any)?.mythicConnectedReroll,
     );
-    if (isConnectedReroll) {
-        setMythicMessageFlags(message, { connectedReroll: true });
+    if (!connectedReroll) return true;
+
+    setMythicMessageFlags(message, { connectedReroll: true });
+
+    // Add "Connected +10" tag if bonus was applied (die 1-10)
+    const hasBonus = message.rolls?.some((r: any) => {
+        const d20 = r.dice?.find((d: any) => d.faces === 20);
+        const active = d20?.results?.find((res: any) => res.active && !res.discarded);
+        return active && active.result >= 1 && active.result <= 10;
+    });
+
+    if (hasBonus) {
+        const srcFlavor = (message as any)._source?.flavor;
+        if (typeof srcFlavor === "string") {
+            const newFlavor = addConnectedTag(srcFlavor);
+            if (newFlavor !== srcFlavor) {
+                (message as any).updateSource({ flavor: newFlavor });
+            }
+        }
     }
+
+    // nat 1 DoS recompute (ignore downgrade)
+    const isNat1 = message.rolls?.some((r: any) => {
+        const d20 = r.dice?.find((d: any) => d.faces === 20);
+        const active = d20?.results?.find((res: any) => res.active && !res.discarded);
+        return active?.result === 1;
+    });
+
+    if (isNat1) {
+        try {
+            recomputeDegreeOfSuccess(message, { ignoreNat1: true });
+        } catch (err) {
+            console.warn(`${MODULE_ID} | recompute reroll DoS failed`, err);
+        }
+    }
+
     return true;
 }
 
@@ -146,12 +180,7 @@ function injectOptions(message: CheckMessageLike, opts: string[]): void {
 // Mythic proficiency injection (Toolbelt-routed base rolls)
 // ═══════════════════════════════════════════════════════════════
 
-function bumpFormula(formula: string, delta: number): string {
-    const m = /^(.*?)\s*([+-])\s*(\d+)$/.exec(formula);
-    if (!m) return formula;
-    const num = parseInt(m[3], 10) * (m[2] === "-" ? -1 : 1) + delta;
-    return `${m[1]} ${num >= 0 ? "+" : "-"} ${Math.abs(num)}`;
-}
+
 
 function bumpContentHtml(html: string, delta: number): string {
     let out = html;
@@ -173,29 +202,30 @@ function bumpFlavorHtml(html: string, mythicValue: number): string {
     );
 }
 
-function applyMythicProficiencyModifier(m: CheckMessageLike): boolean {
+function applyMythicProficiencyModifier(m: CheckMessageLike): number {
     const actor = (m.actor ?? m.speakerActor) as CharacterPF2e | null;
-    if (!actor || !actor.isOfType?.("character", "npc")) return false;
+    if (!actor || !actor.isOfType?.("character", "npc")) return 0;
 
-    const mythicValue = 10 + actor.level;
+    const pwol = game.pf2e.settings.variants.pwol.enabled;
+    const mythicValue = 10 + (pwol ? 0 : actor.level);
     const src = (m as any)._source;
 
     const modifiers: any[] = src?.flags?.pf2e?.modifiers;
-    if (!Array.isArray(modifiers)) return false;
+    if (!Array.isArray(modifiers)) return 0;
 
     const proficiency = modifiers.find(
         (mod: any) => mod?.type === "proficiency" && mod.enabled !== false,
     );
     if (!proficiency) {
         console.warn(`${MODULE_ID} | Mythic badge: no proficiency modifier in flags`, modifiers);
-        return false;
+        return 0;
     }
 
     const delta = mythicValue - proficiency.modifier;
-    if (delta === 0) return false;
+    if (delta === 0) return 0;
 
     proficiency.modifier = mythicValue;
-    proficiency.label = "Mythic";
+    proficiency.label = game.i18n.localize("PF2E.TraitMythic") || "Mythic";
 
     const srcRolls: any[] = src?.rolls;
     if (Array.isArray(srcRolls)) {
@@ -206,7 +236,6 @@ function applyMythicProficiencyModifier(m: CheckMessageLike): boolean {
             } catch {
                 return r;
             }
-
             if (typeof parsed.total === "number") parsed.total += delta;
             else if (typeof parsed._total === "number") parsed._total += delta;
 
@@ -218,21 +247,17 @@ function applyMythicProficiencyModifier(m: CheckMessageLike): boolean {
             if (parsed.options && typeof parsed.options.totalModifier === "number") {
                 parsed.options.totalModifier += delta;
             }
-
             return typeof r === "string" ? JSON.stringify(parsed) : parsed;
         });
         (m as any).updateSource({ rolls: updated });
         delete (m as any)._rolls;
     }
 
-    if (typeof src.content === "string") {
-        (m as any).updateSource({ content: bumpContentHtml(src.content, delta) });
-    }
     if (typeof src.flavor === "string") {
         (m as any).updateSource({ flavor: bumpFlavorHtml(src.flavor, mythicValue) });
     }
 
-    return true;
+    return delta;
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -246,6 +271,7 @@ function computeDegree(
     dieResult: number,
     dcValue: number,
     dosAdjustments: any,
+    ignoreNat1 = false,
 ): { value: number; unadjusted: number } {
     let base: number;
     if (rollTotal - dcValue >= 10) base = 3;
@@ -253,10 +279,14 @@ function computeDegree(
     else if (rollTotal >= dcValue) base = 2;
     else base = 1;
 
-    const unadjusted =
-        dieResult === 20 ? Math.min(base + 1, 3) :
-        dieResult === 1  ? Math.max(base - 1, 0) :
-        base;
+    let unadjusted: number;
+    if (dieResult === 20) {
+        unadjusted = Math.min(base + 1, 3);
+    } else if (dieResult === 1 && !ignoreNat1) {
+        unadjusted = Math.max(base - 1, 0);
+    } else {
+        unadjusted = base;
+    }
 
     let value = unadjusted;
     if (dosAdjustments) {
@@ -277,7 +307,10 @@ function computeDegree(
     return { value, unadjusted };
 }
 
-function recomputeDegreeOfSuccess(m: any): void {
+function recomputeDegreeOfSuccess(
+    m: any,
+    options: { ignoreNat1?: boolean } = {},
+): void {
     const src = (m as any)._source;
     const ctx = src?.flags?.pf2e?.context;
     if (!ctx?.dc) return;
@@ -293,12 +326,15 @@ function recomputeDegreeOfSuccess(m: any): void {
         die?.results?.find((r: any) => r.active && !r.discarded)?.result ?? 1;
 
     const { value, unadjusted } = computeDegree(
-        roll.total, dieResult, ctx.dc.value, ctx.dosAdjustments,
+        roll.total,
+        dieResult,
+        ctx.dc.value,
+        ctx.dosAdjustments,
+        options.ignoreNat1 ?? false,
     );
 
     const newOutcome = DOS_KEYS[value];
     const newUnadjusted = DOS_KEYS[unadjusted];
-    const newSlug = newOutcome.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase();
 
     for (const r of rolls) {
         if (r.options) r.options.degreeOfSuccess = value;
@@ -352,13 +388,11 @@ function recomputeDegreeOfSuccess(m: any): void {
 }
 
 
-
 // ═══════════════════════════════════════════════════════════════
 // preCreateChatMessage
 // ═══════════════════════════════════════════════════════════════
 
 Hooks.on("preCreateChatMessage", (message) => {
-
     const m = message as CheckMessageLike;
 
     if (m.isDamageRoll || m.isHealingRoll) return;
@@ -394,14 +428,18 @@ Hooks.on("preCreateChatMessage", (message) => {
 
     if (!isMythic && !isConnected) return;
 
-    let totalChanged = false;
+    let totalDelta = 0;
+    let ignoreNat1 = false;
+    const flavorUpdaters: Array<(html: string) => string> = [];
 
     if (isConnected) {
-        totalChanged = applyMinD20Floor(m) || totalChanged;
-    }
-
-    if (effectiveForceConnected) {
-        markPendingConnectedReroll();
+        const res = applyConnectedBonusToMessage(m);
+        if (res.bonusApplied) {
+            totalDelta += 10;
+            ensureConnectedModifier(m);
+            flavorUpdaters.push(addConnectedTag);
+        }
+        if (res.isNat1) ignoreNat1 = true;
     }
 
     if (
@@ -409,12 +447,35 @@ Hooks.on("preCreateChatMessage", (message) => {
         pendingKind === "connected" ||
         effectiveForceConnected
     ) {
-        totalChanged = applyMythicProficiencyModifier(m) || totalChanged;
+        const profDelta = applyMythicProficiencyModifier(m);
+        if (profDelta > 0) totalDelta += profDelta;
     }
 
-    if (totalChanged) {
+    if (effectiveForceConnected) markPendingConnectedReroll();
+
+    // Apply flavor updates (chained)
+    if (flavorUpdaters.length > 0) {
+        const srcFlavor = (m as any)._source?.flavor;
+        if (typeof srcFlavor === "string") {
+            let flavor = srcFlavor;
+            for (const fn of flavorUpdaters) flavor = fn(flavor);
+            if (flavor !== srcFlavor) {
+                (m as any).updateSource({ flavor });
+            }
+        }
+    }
+
+    // Content update — use aggregated delta
+    if (totalDelta > 0) {
+        const content = (m as any)._source?.content;
+        if (typeof content === "string") {
+            (m as any).updateSource({ content: bumpContentHtml(content, totalDelta) });
+        }
+    }
+
+    if (totalDelta > 0 || ignoreNat1) {
         try {
-            recomputeDegreeOfSuccess(m);
+            recomputeDegreeOfSuccess(m, { ignoreNat1 });
         } catch (err) {
             console.warn(`${MODULE_ID} | recompute DoS failed`, err);
         }
@@ -494,36 +555,82 @@ Hooks.on("renderChatMessageHTML", (message, html) => {
 // min-d20 floor
 // ═══════════════════════════════════════════════════════════════
 
-function applyMinD20Floor(m: any): boolean {
-    const rolls: any[] = m.rolls;
-    if (!Array.isArray(rolls) || rolls.length === 0) return false;
+interface ConnectedApplyResult {
+    bonusApplied: boolean;
+    isNat1: boolean;
+    dieValue: number | null;
+}
 
-    let changed = false;
+function applyConnectedBonusToMessage(m: CheckMessageLike): ConnectedApplyResult {
+    const rolls: any[] = m.rolls;
+    if (!Array.isArray(rolls) || rolls.length === 0) {
+        return { bonusApplied: false, isNat1: false, dieValue: null };
+    }
+
+    let bonusApplied = false;
+    let isNat1 = false;
+    let dieValue: number | null = null;
     const serialized: any[] = [];
+
     for (const roll of rolls) {
         try {
-            const { found, delta } = raiseD20ToMin(roll);
-            if (!found) {
-                console.warn(`${MODULE_ID} | Connected first roll: d20 not found`, roll);
-            } else if (delta > 0) {
-                changed = true;
-                logMinD20(
-                    `${MODULE_ID} | Connected first roll: d20 raised to ${MIN_D20} (+${delta})`,
-                    roll,
-                );
+            const res = applyConnectedBonus(roll);
+            if (!res.found) {
+                console.warn(`${MODULE_ID} | Connected roll: d20 not found`, roll);
             } else {
-                logMinD20(`${MODULE_ID} | Connected first roll: min-d20 already satisfied`, roll);
+                if (res.dieValue !== null) dieValue = res.dieValue;
+                if (res.bonusApplied) {
+                    bonusApplied = true;
+                    logMinD20(
+                        `${MODULE_ID} | Connected roll: die=${res.dieValue}, +10 applied`,
+                        roll,
+                    );
+                } else {
+                    logMinD20(
+                        `${MODULE_ID} | Connected roll: die=${res.dieValue}, no bonus (11-20)`,
+                        roll,
+                    );
+                }
+                if (res.isNat1) isNat1 = true;
             }
         } catch (err) {
-            console.warn(`${MODULE_ID} | applyMinD20Floor: raise failed`, err);
+            console.warn(`${MODULE_ID} | Connected roll: bonus failed`, err);
         }
         try {
             serialized.push(roll.toJSON());
         } catch (err) {
-            console.warn(`${MODULE_ID} | applyMinD20Floor: serialize failed`, err);
-            return false;
+            console.warn(`${MODULE_ID} | Connected roll: serialize failed`, err);
+            return { bonusApplied, isNat1, dieValue };
         }
     }
-    if (changed) writeSourceRolls(m, serialized);
-    return changed;
+
+    if (bonusApplied) {
+        writeSourceRolls(m, serialized);
+    }
+
+    return { bonusApplied, isNat1, dieValue };
+}
+
+function ensureConnectedModifier(m: any): void {
+    const flags = m._source?.flags?.pf2e;
+    if (!flags) return;
+    const modifiers: any[] = flags.modifiers ?? [];
+    if (modifiers.some((mod) => mod?.slug === "connected")) return;
+
+    modifiers.push({
+        slug: "connected",
+        label: "Connected",
+        modifier: 10,
+        type: "untyped",
+        enabled: true,
+    });
+}
+
+function addConnectedTag(html: string): string {
+    if (html.includes('data-slug="connected"')) return html;
+    const tag = `<span class="tag tag_transparent" data-slug="connected">Connected +10</span>`;
+    return html.replace(
+        /(<div class="tags modifiers">)([\s\S]*?)(<\/div>)/,
+        (match, open, inner, close) => `${open}${inner}${tag}${close}`,
+    );
 }

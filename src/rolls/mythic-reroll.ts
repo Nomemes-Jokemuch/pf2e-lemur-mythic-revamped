@@ -1,6 +1,6 @@
-import { MIN_D20, MODULE_ID, RESOURCE_SLUG } from "../constants";
+import { MODULE_ID, RESOURCE_SLUG } from "../constants";
 import { consumeForceConnected, consumePendingConnectedReroll } from "../state";
-import { raiseD20ToMin } from "../utils";
+import { applyConnectedBonus } from "../utils";
 import { logMinD20 } from "../logger";
 import type { RerollHookOptions, RerollHookResource } from "./chat-cards";
 
@@ -19,31 +19,34 @@ Hooks.once("init", () => {
                 "slug" in resource &&
                 resource.slug === RESOURCE_SLUG &&
                 options?.keep === "new";
+
+            // Always clear inherited flag from previous connected rerolls
+            // (oldRoll.clone() / deepClone(options) propagates it).
+            delete newRoll.options.mythicConnectedReroll;
+
             if (!shouldProcess) return;
 
             const isConnected =
                 consumeForceConnected() || consumePendingConnectedReroll();
-
-            // Not our connected reroll: PF2e renders the native M indicator itself.
             if (!isConnected) return;
 
-            const { found, delta } = raiseD20ToMin(newRoll);
-            if (!found) {
+            const res = applyConnectedBonus(newRoll);
+            if (!res.found) {
                 console.warn(
-                    `${MODULE_ID} | Mythic reroll: d20 not found in roll`,
+                    `${MODULE_ID} | Connected reroll: d20 not found in roll`,
                     newRoll,
                 );
                 return;
             }
 
-            if (delta > 0) {
+            if (res.bonusApplied) {
                 logMinD20(
-                    `${MODULE_ID} | Mythic connected reroll: d20 raised to ${MIN_D20} (+${delta} to total).`,
+                    `${MODULE_ID} | Connected reroll: die=${res.dieValue}, +10 applied`,
                     newRoll,
                 );
             } else {
                 logMinD20(
-                    `${MODULE_ID} | Mythic connected reroll: min-d20 already satisfied.`,
+                    `${MODULE_ID} | Connected reroll: die=${res.dieValue}, no bonus (11-20)`,
                     newRoll,
                 );
             }
