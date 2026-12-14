@@ -55,8 +55,12 @@ export function applyConnectedBonus(roll: any): ConnectedBonusResult {
         if (typeof roll._formula === "string") {
             roll._formula = bumpFormula(roll._formula, 10);
         }
-        if (roll.options && typeof roll.options.totalModifier === "number") {
-            roll.options.totalModifier += 10;
+        if (roll.options) {
+            if (typeof roll.options.totalModifier === "number") {
+                roll.options.totalModifier += 10;
+            }
+            // Marker for reroll-time cleanup (see mythic-reroll.ts).
+            roll.options.connectedBonusApplied = 10;
         }
         return { found: true, bonusApplied: true, delta: 10, dieValue, isNat1 };
     }

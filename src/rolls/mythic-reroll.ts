@@ -1,6 +1,6 @@
 import { MODULE_ID, RESOURCE_SLUG } from "../constants";
 import { consumeForceConnected, consumePendingConnectedReroll } from "../state";
-import { applyConnectedBonus } from "../utils";
+import { applyConnectedBonus, bumpFormula } from "../utils";
 import { logMinD20 } from "../logger";
 import type { RerollHookOptions, RerollHookResource } from "./chat-cards";
 
@@ -13,17 +13,41 @@ Hooks.once("init", () => {
             resource: RerollHookResource,
             options: RerollHookOptions,
         ) => {
+            // 1. Always clear inherited reroll flag (clone / deepClone propagates it).
+            delete newRoll.options.mythicConnectedReroll;
+
+            // 2. Always strip inherited Connected bonus from the cloned options.
+            //    `applyConnectedBonus` baked +10 into totalModifier on the previous
+            //    roll; PF2e clones that into the new roll's base. Without stripping,
+            //    each reroll stacks +10 on top of the last one.
+            //
+            //    Runs for ANY reroll (hero / plain / mythic / connected), because a
+            //    connected roll can be rerolled by any of these. The connected
+            //    re-application below only fires for the connected path.
+            const prevBonus =
+                typeof newRoll.options?.connectedBonusApplied === "number"
+                    ? newRoll.options.connectedBonusApplied
+                    : 0;
+            if (prevBonus > 0) {
+                if (typeof newRoll._total === "number") {
+                    newRoll._total -= prevBonus;
+                }
+                if (typeof newRoll._formula === "string") {
+                    newRoll._formula = bumpFormula(newRoll._formula, -prevBonus);
+                }
+                if (typeof newRoll.options?.totalModifier === "number") {
+                    newRoll.options.totalModifier -= prevBonus;
+                }
+                delete newRoll.options.connectedBonusApplied;
+            }
+
+            // 3. Only process for our own mythic-point reroll (keep: "new").
             const shouldProcess =
                 resource != null &&
                 typeof resource === "object" &&
                 "slug" in resource &&
                 resource.slug === RESOURCE_SLUG &&
                 options?.keep === "new";
-
-            // Always clear inherited flag from previous connected rerolls
-            // (oldRoll.clone() / deepClone(options) propagates it).
-            delete newRoll.options.mythicConnectedReroll;
-
             if (!shouldProcess) return;
 
             const isConnected =
