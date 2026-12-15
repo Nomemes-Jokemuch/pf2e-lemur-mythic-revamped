@@ -94,7 +94,6 @@ function processToolbeltSave(payload: ToolbeltRollSavePayload): void {
     let isNat1 = false;
     const beforeTotal = data.value;
 
-    // d20 result — unchanged by Connected
     const d20 = roll.dice?.find((d: any) => d.faces === 20);
     const active = d20?.results?.find((r: any) => r.active && !r.discarded);
     if (active) data.die = active.result;
@@ -104,7 +103,6 @@ function processToolbeltSave(payload: ToolbeltRollSavePayload): void {
         if (active.result >= 1 && active.result <= 10) {
             totalDelta += 10;
             bonusApplied = true;
-            // Add "Connected +10" modifier to breakdown
             data.modifiers.push({
                 excluded: false,
                 label: "Connected",
@@ -114,20 +112,19 @@ function processToolbeltSave(payload: ToolbeltRollSavePayload): void {
         }
     }
 
-    if (isMythic) {
-        const pwol = game.pf2e.settings.variants.pwol.enabled;
-        const mythicValue = 10 + (pwol ? 0 : targetActor.level);
-        const profIdx = data.modifiers.findIndex(
-            (m: any) => m.slug === "proficiency",
-        );
-        if (profIdx >= 0 && data.modifiers[profIdx].modifier !== mythicValue) {
-            const profDelta = mythicValue - data.modifiers[profIdx].modifier;
-            totalDelta += profDelta;
-            data.modifiers[profIdx].modifier = mythicValue;
-            data.modifiers[profIdx].label =
-                game.i18n.localize("PF2E.TraitMythic") || "Mythic";
-            profChanged = true;
-        }
+    const pwol = game.pf2e.settings.variants.pwol.enabled;
+    const mythicValue = 10 + (pwol ? 0 : targetActor.level);
+    const profIdx = data.modifiers.findIndex(
+        (m: any) => m.slug === "proficiency",
+    );
+    const profMod = profIdx >= 0 ? data.modifiers[profIdx] : null;
+
+    if (isMythic && profMod && profMod.modifier !== mythicValue) {
+        const profDelta = mythicValue - profMod.modifier;
+        totalDelta += profDelta;
+        profMod.modifier = mythicValue;
+        profMod.label = game.i18n.localize("PF2E.TraitMythic") || "Mythic";
+        profChanged = true;
     }
 
     pendingSaveRecords.set(recordKey(message.id, target.id), {
@@ -136,14 +133,7 @@ function processToolbeltSave(payload: ToolbeltRollSavePayload): void {
         targetName: target.name,
     });
 
-    if (totalDelta === 0 && !isNat1) {
-        logToolbelt(
-            `${MODULE_ID} | Toolbelt save (${target.name}): ` +
-            `mythic=${isMythic}, connected=${isConnected}, no change needed`,
-        );
-        return;
-    }
-
+    // Apply numeric changes if any.
     if (totalDelta !== 0) {
         roll._total = (roll._total ?? 0) + totalDelta;
         try {
@@ -153,8 +143,33 @@ function processToolbeltSave(payload: ToolbeltRollSavePayload): void {
         } catch (err) {
             console.warn(`${MODULE_ID} | Toolbelt save: formula bump failed`, err);
         }
+        if (roll.options && typeof roll.options.totalModifier === "number") {
+            roll.options.totalModifier += totalDelta;
+        }
         data.value = roll._total;
+    }
+
+    // ALWAYS set markers (needed by reroll-time strip logic) + re-serialize.
+    // Even when totalDelta === 0: the initial save may already be mythic
+    // (via our RE applied to the check), and Toolbelt's rerollSave then
+    // over-counts by (mythicValue - profValue) unless the strip fires.
+    if (roll.options) {
+        if (profMod && profMod.modifier === mythicValue) {
+            roll.options.mythicUpgraded = true;
+        }
+        if (bonusApplied) {
+            roll.options.connectedBonusApplied = 10;
+        }
         data.roll = JSON.stringify(roll.toJSON());
+    }
+
+    if (totalDelta === 0 && !isNat1) {
+        logToolbelt(
+            `${MODULE_ID} | Toolbelt save (${target.name}): ` +
+            `mythic=${isMythic}, connected=${isConnected}, ` +
+            `no numeric change (markers set)`,
+        );
+        return;
     }
 
     const { value, unadjusted } = computeDegree(

@@ -222,10 +222,11 @@ function applyMythicProficiencyModifier(m: CheckMessageLike): number {
     }
 
     const delta = mythicValue - proficiency.modifier;
-    if (delta === 0) return 0;
 
-    proficiency.modifier = mythicValue;
-    proficiency.label = game.i18n.localize("PF2E.TraitMythic") || "Mythic";
+    if (delta !== 0) {
+        proficiency.modifier = mythicValue;
+        proficiency.label = game.i18n.localize("PF2E.TraitMythic") || "Mythic";
+    }
 
     const srcRolls: any[] = src?.rolls;
     if (Array.isArray(srcRolls)) {
@@ -236,24 +237,30 @@ function applyMythicProficiencyModifier(m: CheckMessageLike): number {
             } catch {
                 return r;
             }
-            if (typeof parsed.total === "number") parsed.total += delta;
-            else if (typeof parsed._total === "number") parsed._total += delta;
 
-            const formulaKey =
-                typeof parsed.formula === "string" ? "formula" :
-                typeof parsed._formula === "string" ? "_formula" : null;
-            if (formulaKey) parsed[formulaKey] = bumpFormula(parsed[formulaKey], delta);
+            if (delta !== 0) {
+                if (typeof parsed.total === "number") parsed.total += delta;
+                else if (typeof parsed._total === "number") parsed._total += delta;
 
-            if (parsed.options && typeof parsed.options.totalModifier === "number") {
-                parsed.options.totalModifier += delta;
+                const formulaKey =
+                    typeof parsed.formula === "string" ? "formula" :
+                    typeof parsed._formula === "string" ? "_formula" : null;
+                if (formulaKey) parsed[formulaKey] = bumpFormula(parsed[formulaKey], delta);
+
+                if (parsed.options && typeof parsed.options.totalModifier === "number") {
+                    parsed.options.totalModifier += delta;
+                }
             }
+            // Always mark as mythic-upgraded (even if delta = 0, dialog may have upgraded).
+            if (parsed.options) parsed.options.mythicUpgraded = true;
+
             return typeof r === "string" ? JSON.stringify(parsed) : parsed;
         });
         (m as any).updateSource({ rolls: updated });
         delete (m as any)._rolls;
     }
 
-    if (typeof src.flavor === "string") {
+    if (delta !== 0 && typeof src.flavor === "string") {
         (m as any).updateSource({ flavor: bumpFlavorHtml(src.flavor, mythicValue) });
     }
 

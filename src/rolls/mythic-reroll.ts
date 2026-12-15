@@ -13,25 +13,31 @@ Hooks.once("init", () => {
             resource: RerollHookResource,
             options: RerollHookOptions,
         ) => {
-            // 1. Always clear inherited reroll flag (clone / deepClone propagates it).
+            // Always clear inherited reroll flag.
             delete newRoll.options.mythicConnectedReroll;
 
-            // 2. Always strip inherited Connected bonus from the cloned options.
-            //    `applyConnectedBonus` baked +10 into totalModifier on the previous
-            //    roll; PF2e clones that into the new roll's base. Without stripping,
-            //    each reroll stacks +10 on top of the last one.
-            //
-            //    Runs for ANY reroll (hero / plain / mythic / connected), because a
-            //    connected roll can be rerolled by any of these. The connected
-            //    re-application below only fires for the connected path.
+            // Strip inherited "mythic upgrade" delta that Toolbelt wrongly added.
+            // Toolbelt computes totalModifier = old.total - profValue + mythicValue;
+            // if old was already mythic-based (per marker), this over-counts by
+            // (mythicValue - profValue).
+            const toolbeltDelta =
+                (newRoll.options.totalModifier ?? 0) -
+                (_oldRoll.options.totalModifier ?? 0);
+            if (_oldRoll.options?.mythicUpgraded && toolbeltDelta > 0) {
+                newRoll._total = (newRoll._total ?? 0) - toolbeltDelta;
+                if (typeof newRoll._formula === "string") {
+                    newRoll._formula = bumpFormula(newRoll._formula, -toolbeltDelta);
+                }
+                newRoll.options.totalModifier -= toolbeltDelta;
+            }
+
+            // Strip inherited connected bonus.
             const prevBonus =
                 typeof newRoll.options?.connectedBonusApplied === "number"
                     ? newRoll.options.connectedBonusApplied
                     : 0;
             if (prevBonus > 0) {
-                if (typeof newRoll._total === "number") {
-                    newRoll._total -= prevBonus;
-                }
+                newRoll._total = (newRoll._total ?? 0) - prevBonus;
                 if (typeof newRoll._formula === "string") {
                     newRoll._formula = bumpFormula(newRoll._formula, -prevBonus);
                 }
@@ -41,7 +47,7 @@ Hooks.once("init", () => {
                 delete newRoll.options.connectedBonusApplied;
             }
 
-            // 3. Only process for our own mythic-point reroll (keep: "new").
+            // Only process for mythic-point rerolls (keep: "new").
             const shouldProcess =
                 resource != null &&
                 typeof resource === "object" &&
@@ -49,6 +55,9 @@ Hooks.once("init", () => {
                 resource.slug === RESOURCE_SLUG &&
                 options?.keep === "new";
             if (!shouldProcess) return;
+
+            // Mark this roll as mythic-based for future rerolls' strip logic.
+            if (newRoll.options) newRoll.options.mythicUpgraded = true;
 
             const isConnected =
                 consumeForceConnected() || consumePendingConnectedReroll();
