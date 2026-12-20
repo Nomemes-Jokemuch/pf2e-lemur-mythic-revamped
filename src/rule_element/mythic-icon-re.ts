@@ -10,7 +10,6 @@ import { MODULE_ID } from "../constants";
 export type MythicIconKind = "mythic" | "connected";
 
 type MythicIconSchema = RuleElementSchema & {
-    /** Одиночный selector — альтернатива `selectors` для одного значения. */
     selector: foundry.data.fields.StringField<string, string, false, false, false>;
     selectors: foundry.data.fields.ArrayField<
         foundry.data.fields.StringField<string, string, true, false, false>
@@ -64,8 +63,6 @@ function createMythicIconRuleElement() {
             } as unknown as MythicIconSchema;
         }
 
-        // Механики нет — только данные для визуала и chat-cards.
-        // Визуал читает `selectors` уже resolved через `matcher.effectiveSelectors`.
     }
 
     interface MythicIconRuleElement

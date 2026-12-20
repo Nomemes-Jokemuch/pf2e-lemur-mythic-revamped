@@ -22,7 +22,6 @@ interface RerollDialogParts {
     hasConnected: boolean;
 }
 
-
 function parseRerollDialog(content: unknown): RerollDialogParts | null {
     if (typeof content !== "string") return null;
 

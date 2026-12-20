@@ -1,5 +1,5 @@
 import { MODULE_ID } from "../constants";
-import { hasMythicPoints, rootOf, spendMythicPoint } from "../utils";
+import { hasMythicPoints, rootOf, spendMythicPoint, getMythicProficiencyValue, getMythicProficiencyLabel } from "../utils";
 import { clearPendingRollForActor, peekPendingRollForActor, setPendingRollForActor } from "../state";
 import { logToolbelt } from "../logger";
 
@@ -47,13 +47,13 @@ function applyMythicProficiencyToCheck(
         return false;
     }
 
-    const pwol = game.pf2e.settings.variants.pwol.enabled;
-    const mythicValue = 10 + (pwol ? 0 : actor.level);
+    const mythicValue = getMythicProficiencyValue(actor);
+    const label = getMythicProficiencyLabel();
 
-    if (prof.modifier === mythicValue) return true; // idempotent
+    if (prof.modifier === mythicValue) return true;
 
     prof.modifier = mythicValue;
-    prof.label = game.i18n.localize("PF2E.TraitMythic") || "Mythic";
+    prof.label = label;
 
     check.calculateTotal();
     return true;

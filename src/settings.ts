@@ -7,10 +7,6 @@ import {
 } from "./constants";
 import { rootOf } from "./utils";
 
-/**
- * Принимает любую CSS-совместимую строку (#abc, #aabbcc, red, rgb(...), hsl(...))
- * и возвращает нормализованное значение через Foundry Color, либо fallback.
- */
 
 function normalizeColor(input: unknown, fallback: string): string {
     if (typeof input !== "string" || !input.trim()) return fallback;
@@ -62,11 +58,7 @@ Hooks.once("ready", () => {
     applyThemeColors();
 });
 
-/**
- * Добавляет индивидуальную кнопку сброса рядом с каждым цветовым полем
- * в Settings → Module Settings → PF2e Lemur's Mythic Revamped.
- * Видна только ГМу (scope: "world" и так скрыт от игроков, но страхуемся).
- */
+
 Hooks.on("renderSettingsConfig", (_app, html) => {
     if (!game.user.isGM) return;
 
@@ -88,7 +80,7 @@ Hooks.on("renderSettingsConfig", (_app, html) => {
         btn.type = "button";
         btn.className = "mythic-reset-color";
         btn.innerHTML = `<i class="fa-solid fa-rotate-left"></i>`;
-        btn.title = game.i18n.localize("MythicRevamped.Settings.Reset");
+        btn.title = game.i18n.localize("MythicRevamped.Settings.Reset.Name");
         btn.setAttribute("aria-label", btn.title);
 
         btn.addEventListener("click", async (event) => {

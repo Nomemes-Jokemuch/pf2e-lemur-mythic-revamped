@@ -21,14 +21,6 @@ export const isD20Term = (d: unknown): d is foundry.dice.terms.Die =>
 export const findD20Term = (roll: any): foundry.dice.terms.Die | null =>
     roll?.dice?.find(isD20Term) ?? null;
 
-export interface ConnectedBonusResult {
-    found: boolean;
-    bonusApplied: boolean;
-    delta: number;
-    dieValue: number | null;
-    isNat1: boolean;
-}
-
 export function bumpFormula(formula: string, delta: number): string {
     const m = /^(.*?)\s*([+-])\s*(\d+)$/.exec(formula);
     if (!m) return formula;
@@ -36,36 +28,71 @@ export function bumpFormula(formula: string, delta: number): string {
     return `${m[1]} ${num >= 0 ? "+" : "-"} ${Math.abs(num)}`;
 }
 
+export interface ConnectedBonusResult {
+    found: boolean;
+    bonusApplied: boolean;
+    delta: number;
+    dieValue: number | null;
+    originalDieValue: number | null;
+    isNat1: boolean;
+    isNat20: boolean;
+}
+
 export function applyConnectedBonus(roll: any): ConnectedBonusResult {
+    // Clear stale flags carried over from option clone on rerolls.
+    if (roll.options) {
+        delete roll.options.connectedDieChanged;
+        delete roll.options.connectedBonusApplied;
+        delete roll.options.connectedOriginalDie;
+    }
+
     const d20 = findD20Term(roll);
     if (!d20) {
-        return { found: false, bonusApplied: false, delta: 0, dieValue: null, isNat1: false };
+        return { found: false, bonusApplied: false, delta: 0, dieValue: null, originalDieValue: null, isNat1: false, isNat20: false };
     }
-
     const active = d20.results.find((r: any) => r.active && !r.discarded);
     if (!active) {
-        return { found: false, bonusApplied: false, delta: 0, dieValue: null, isNat1: false };
+        return { found: false, bonusApplied: false, delta: 0, dieValue: null, originalDieValue: null, isNat1: false, isNat20: false };
     }
 
-    const dieValue = active.result;
-    const isNat1 = dieValue === 1;
+    const originalDieValue = active.result;
 
-    if (dieValue >= 1 && dieValue <= 10) {
+    if (originalDieValue >= 1 && originalDieValue <= 10) {
+        const newDieValue = originalDieValue + 10;
+        
+        active.result = newDieValue;
+
+        (d20 as any)._total = (d20.results as any[])
+        .filter((r) => r.active && !r.discarded)
+        .reduce((sum, r) => sum + (Number(r.result) || 0), 0);
+
         roll._total = (roll._total ?? 0) + 10;
-        if (typeof roll._formula === "string") {
-            roll._formula = bumpFormula(roll._formula, 10);
-        }
         if (roll.options) {
-            if (typeof roll.options.totalModifier === "number") {
-                roll.options.totalModifier += 10;
-            }
-            // Marker for reroll-time cleanup (see mythic-reroll.ts).
+            roll.options.connectedDieChanged = true;
             roll.options.connectedBonusApplied = 10;
+            roll.options.connectedOriginalDie = originalDieValue;
         }
-        return { found: true, bonusApplied: true, delta: 10, dieValue, isNat1 };
+
+        return {
+            found: true,
+            bonusApplied: true,
+            delta: 10,
+            dieValue: newDieValue,
+            originalDieValue,
+            isNat1: false,
+            isNat20: newDieValue === 20,
+        };
     }
 
-    return { found: true, bonusApplied: false, delta: 0, dieValue, isNat1 };
+    return {
+        found: true,
+        bonusApplied: false,
+        delta: 0,
+        dieValue: originalDieValue,
+        originalDieValue,
+        isNat1: originalDieValue === 1,
+        isNat20: originalDieValue === 20,
+    };
 }
 
 export function hasMythicPoints(actor: any): boolean {
@@ -125,4 +152,36 @@ export function extractAllRollOptions(message: any): Set<string> {
     }
 
     return result;
+}
+
+// ─────────────────────────────────────────────────────────────
+// Mythic proficiency helpers
+// ─────────────────────────────────────────────────────────────
+
+export function isPwolEnabled(): boolean {
+    return !!game.pf2e?.settings?.variants?.pwol?.enabled;
+}
+
+export function getMythicProficiencyValue(
+    actor: { level: number } | null | undefined,
+): number {
+    if (!actor) return 0;
+    return 10 + (isPwolEnabled() ? 0 : actor.level);
+}
+
+export function getMythicProficiencyLabel(): string {
+    return game.i18n.localize("PF2E.TraitMythic") || "Mythic";
+}
+
+// ─────────────────────────────────────────────────────────────
+// Chat-card HTML helpers
+// ─────────────────────────────────────────────────────────────
+
+export function addConnectedTag(html: string): string {
+    if (html.includes('data-slug="connected"')) return html;
+    const tag = `<span class="tag tag_transparent" data-slug="connected">Connected</span>`;
+    return html.replace(
+        /(<div class="tags modifiers">)([\s\S]*?)(<\/div>)/,
+        (match, open, inner, close) => `${open}${inner}${tag}${close}`,
+    );
 }

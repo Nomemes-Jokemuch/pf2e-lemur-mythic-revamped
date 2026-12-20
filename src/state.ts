@@ -1,38 +1,50 @@
-// Per-client module state. NOT actor flags — these values survive only
-// during short synchronous windows inside a single click handler.
-// For cross-session state, use actor flags instead.
+// ─────────────────────────────────────────────────────────────
+// Flag-with-timeout helper
+// ─────────────────────────────────────────────────────────────
+
+function createFlagWithTimeout(timeoutMs: number) {
+    let flag = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    return {
+        mark(): void {
+            flag = true;
+            if (timer !== null) clearTimeout(timer);
+            timer = setTimeout(() => {
+                flag = false;
+                timer = null;
+            }, timeoutMs);
+        },
+        consume(): boolean {
+            const wasSet = flag;
+            flag = false;
+            if (timer !== null) {
+                clearTimeout(timer);
+                timer = null;
+            }
+            return wasSet;
+        },
+        clear(): void {
+            flag = false;
+            if (timer !== null) {
+                clearTimeout(timer);
+                timer = null;
+            }
+        },
+    };
+}
+
+const PENDING_TIMEOUT_MS = 5_000;
 
 // ─────────────────────────────────────────────────────────────
 // Force-connected reroll
 // ─────────────────────────────────────────────────────────────
 
-const FORCE_CONNECTED_TIMEOUT_MS = 5_000;
+const forceConnected = createFlagWithTimeout(PENDING_TIMEOUT_MS);
 
-let forceConnected = false;
-let forceConnectedTimeout: ReturnType<typeof setTimeout> | null = null;
-
-export function markForceConnected(): void {
-    forceConnected = true;
-    if (forceConnectedTimeout !== null) clearTimeout(forceConnectedTimeout);
-    forceConnectedTimeout = setTimeout(() => {
-        forceConnected = false;
-        forceConnectedTimeout = null;
-    }, FORCE_CONNECTED_TIMEOUT_MS);
-}
-
-export function consumeForceConnected(): boolean {
-    const wasSet = forceConnected;
-    clearForceConnected();
-    return wasSet;
-}
-
-export function clearForceConnected(): void {
-    forceConnected = false;
-    if (forceConnectedTimeout !== null) {
-        clearTimeout(forceConnectedTimeout);
-        forceConnectedTimeout = null;
-    }
-}
+export const markForceConnected = forceConnected.mark;
+export const consumeForceConnected = forceConnected.consume;
+export const clearForceConnected = forceConnected.clear;
 
 // ─────────────────────────────────────────────────────────────
 // Pending roll kind (dialog buttons / mini-icon badges)
@@ -45,7 +57,6 @@ interface PendingRollEntry {
     setAt: number;
 }
 
-const PENDING_TIMEOUT_MS = 5_000;
 const pendingRolls = new Map<string, PendingRollEntry>();
 
 export function setPendingRollForActor(actorId: string, kind: PendingRollKind): void {
@@ -83,24 +94,7 @@ export function clearPendingRollForActor(actorId: string): void {
 // Pending connected reroll (Toolbelt / context-menu flows)
 // ─────────────────────────────────────────────────────────────
 
-let pendingConnectedReroll = false;
-let pendingConnectedRerollTimeout: ReturnType<typeof setTimeout> | null = null;
+const pendingConnectedReroll = createFlagWithTimeout(PENDING_TIMEOUT_MS);
 
-export function markPendingConnectedReroll(): void {
-    pendingConnectedReroll = true;
-    if (pendingConnectedRerollTimeout !== null) clearTimeout(pendingConnectedRerollTimeout);
-    pendingConnectedRerollTimeout = setTimeout(() => {
-        pendingConnectedReroll = false;
-        pendingConnectedRerollTimeout = null;
-    }, 5_000);
-}
-
-export function consumePendingConnectedReroll(): boolean {
-    const wasSet = pendingConnectedReroll;
-    pendingConnectedReroll = false;
-    if (pendingConnectedRerollTimeout !== null) {
-        clearTimeout(pendingConnectedRerollTimeout);
-        pendingConnectedRerollTimeout = null;
-    }
-    return wasSet;
-}
+export const markPendingConnectedReroll = pendingConnectedReroll.mark;
+export const consumePendingConnectedReroll = pendingConnectedReroll.consume;

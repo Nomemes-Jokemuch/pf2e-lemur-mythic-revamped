@@ -13,7 +13,10 @@ import "./rule_element/mythic-proficiency-visual";
 import "./rule_element/mythic-icon-re";
 import "./rule_element/mythic-icon-visual";
 import "./features/spellshape-empowerment";
-import "./rolls/chat-cards";
+import "./rolls/check-adjustments";
+import "./rolls/context-menu";
+import "./rolls/precreate-check";
+import "./rolls/render-indicators";
 import "./rolls/check-dialog";
 import "./rolls/toolbelt";
 import "./rolls/toolbelt-save";
@@ -21,7 +24,7 @@ import "./rolls/mythic-reroll";
 import "./features/proficiency";
 import "./features/effects";
 import "./features/lore";
-import "./features/dailies"
+import "./features/dailies";
 import "./settings";
 
 console.log(`${MODULE_ID} | Module loaded.`);

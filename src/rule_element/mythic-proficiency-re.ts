@@ -23,6 +23,11 @@ type MythicProficiencySchema = RuleElementSchema & {
 
 const registeredThisCycle = new WeakMap<object, Set<string>>();
 
+const SELECTOR_ALIASES: Record<string, readonly string[]> = {
+    "class": ["class", "class-dc"],
+    "class-dc": ["class", "class-dc"],
+};
+
 function createMythicProficiencyRuleElement() {
     class MythicProficiencyRuleElement extends getRuleElementCls()<MythicProficiencySchema> {
         constructor(source: any, options: any) {
@@ -106,9 +111,9 @@ function createMythicProficiencyRuleElement() {
             registered.add(ruleKey);
 
             for (const selector of selectors) {
-                const list = (synthetics.modifiers[selector] ??= []);
-                list.push((options?: { test?: Set<string> | string[] }) => {
+                const domains = SELECTOR_ALIASES[selector] ?? [selector];
 
+                const deferred = (options?: { test?: Set<string> | string[] }) => {
                     const rollOptions = (() => {
                         const test = options?.test;
                         if (test instanceof Set) return test;
@@ -131,9 +136,14 @@ function createMythicProficiencyRuleElement() {
                         modifier: 10 + this.actor.level,
                         slug: "proficiency",
                         type: "proficiency",
-                        label: "Mythic",
+                        label: game.i18n.localize("PF2E.TraitMythic") || "Mythic",
                     });
-                });
+                };
+
+                for (const domain of domains) {
+                    const list = (synthetics.modifiers[domain] ??= []);
+                    list.push(deferred);
+                }
             }
 
             console.debug(

@@ -14,11 +14,8 @@ export interface MythicSheetTarget {
     type: SheetTargetType;
     container: HTMLElement;
     rules: MythicRule[];
-    /** Statistic/CheckPF2e этого таргета — если есть */
     stat: any | undefined;
-    /** true, если хоть одно правило требует connected */
     connected: boolean;
-    /** какой FA-иконкой пометить (для mini-icon visual) */
     kind: "mythic" | "connected";
 }
 

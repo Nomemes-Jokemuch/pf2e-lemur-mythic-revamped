@@ -37,8 +37,7 @@ export function evaluateMythicContext(
     message: ChatMessagePF2e,
 ): MythicRollContext {
     if (!actor) return { mythic: false, connected: false };
-    // Только MythicProficiency реально модифицирует ролл.
-    // MythicIcon — визуальный маркер для mini-icon, не флаг броска.
+
     const rules = collectMythicProficiencyRules(actor);
     if (rules.length === 0) return { mythic: false, connected: false };
 
@@ -55,10 +54,6 @@ export function evaluateMythicContext(
     return { mythic, connected };
 }
 
-/**
- * Быстрая проверка: содержит ли сообщение опции mythic/connected.
- * Унифицирует работу с OPT_MYTHIC_ROLL / OPT_CONNECTED_ROLL.
- */
 export function readMessageRollFlags(message: ChatMessagePF2e): MythicRollContext {
     const opts = extractAllRollOptions(message);
     return {

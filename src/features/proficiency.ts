@@ -72,6 +72,7 @@ export function buildMythicProficiencyData(
         key: "AdjustModifier",
         selectors,
         mode: "upgrade",
+        // NB: RE-resolved at evaluation time; PWoL not handled here.
         value: "10+@actor.level",
         slug: "proficiency",
         relabel: "Mythic",
@@ -201,7 +202,7 @@ export function buildPlainMythicLoreData(name: string): MinimalItemData {
         name: normalized,
         type: "lore",
         system: {
-            proficient: { value: 1 }, // trained по умолчанию; RE поднимает до MYTHIC
+            proficient: { value: 1 },
         },
         flags: {
             [MODULE_ID]: { mythicProficiency: true },
