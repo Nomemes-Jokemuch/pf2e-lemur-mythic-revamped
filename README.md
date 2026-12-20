@@ -13,7 +13,7 @@ https://github.com/Nomemes-Jokemuch/pf2e-lemur-mythic-revamped/releases/latest/d
 ## New Rule Elements
 Module adds ``MythicProficiency`` and ``MythicIcon`` RE which are used in certain places in the module. They might come in handy for the GM if you decide to create some mythic content of your own.
 
-``MythicProficiency`` RE colors proficiency buttons and replaces the die icons with mythic-themed icons. The GM can adjust the colors in the module's settings.
+``MythicProficiency`` RE adjust proficiency, colors proficiency buttons, replaces the die icons with mythic-themed icons. The GM can adjust the colors in the module's settings.
 
 <img width="728" height="510" alt="image" src="https://github.com/user-attachments/assets/3d2ed2fb-8771-4102-b120-3f6a55ce0b05" />
 
