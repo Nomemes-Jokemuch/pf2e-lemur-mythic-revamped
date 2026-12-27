@@ -1,8 +1,8 @@
-2026/12/27-21:23:29.308 46f0 Recovering log #276
-2026/12/27-21:23:29.314 46f0 Delete type=0 #276
-2026/12/27-21:23:29.314 46f0 Delete type=3 #275
-2026/12/27-21:24:55.135 48bc Level-0 table #280: started
-2026/12/27-21:24:55.135 48bc Level-0 table #280: 0 bytes OK
-2026/12/27-21:24:55.137 48bc Delete type=0 #278
-2026/12/27-21:24:55.137 48bc Manual compaction at level-0 from '!macros!1VzCb3ko3aZYwWCe' @ 72057594037927935 : 1 .. '!macros!KB31P3Lwzs4uDqaj' @ 0 : 0; will stop at (end)
-2026/12/27-21:24:55.138 48bc Manual compaction at level-1 from '!macros!1VzCb3ko3aZYwWCe' @ 72057594037927935 : 1 .. '!macros!KB31P3Lwzs4uDqaj' @ 0 : 0; will stop at (end)
+2026/12/27-22:03:45.161 46f0 Recovering log #287
+2026/12/27-22:03:45.169 46f0 Delete type=0 #287
+2026/12/27-22:03:45.169 46f0 Delete type=3 #285
+2026/12/27-22:05:52.162 48bc Level-0 table #292: started
+2026/12/27-22:05:52.162 48bc Level-0 table #292: 0 bytes OK
+2026/12/27-22:05:52.164 48bc Delete type=0 #290
+2026/12/27-22:05:52.167 48bc Manual compaction at level-0 from '!macros!1VzCb3ko3aZYwWCe' @ 72057594037927935 : 1 .. '!macros!KB31P3Lwzs4uDqaj' @ 0 : 0; will stop at (end)
+2026/12/27-22:05:52.167 48bc Manual compaction at level-1 from '!macros!1VzCb3ko3aZYwWCe' @ 72057594037927935 : 1 .. '!macros!KB31P3Lwzs4uDqaj' @ 0 : 0; will stop at (end)
